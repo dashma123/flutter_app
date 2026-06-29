@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fluttersdk_wind/fluttersdk_wind.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -11,9 +13,37 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _isLoading = false;
 
-  void _handleLogin() {
-    debugPrint('Login Clicked');
+  Future<void> _handleLogin() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      _showError('Please enter your email and password');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    final result = await AuthService.login(email, password);
+    setState(() => _isLoading = false);
+
+    if (result['success'] == true) {
+      final token = result['data']['token'];
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('token', token);
+
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, '/home');
+    } else {
+      _showError(result['message']);
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
   }
 
   @override
@@ -64,22 +94,29 @@ class _LoginScreenState extends State<LoginScreen> {
               WDiv(className: 'h-8'),
 
               SizedBox(
-  height: 54,
-  width: double.infinity, 
-  child: ElevatedButton(
-    onPressed: _handleLogin,
-    style: ElevatedButton.styleFrom(
-      backgroundColor: const Color(0xFF49A3C9),
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(30)),
-    ),
-    child: const Text('Log In',
-        style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold)),
-  ),
-),
+                height: 54,
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : _handleLogin,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFD700),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30)),
+                  ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2),
+                        )
+                      : const Text('Log In',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold)),
+                ),
+              ),
               WDiv(className: 'h-8'),
 
               WDiv(
@@ -105,17 +142,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 className: 'flex justify-center',
                 children: [
                   _socialButton(
-                rounded: 'rounded-2xl',
-                child: Image.asset(
-                'assets/gg.jpeg', 
-                 width: 26,
-                 height: 26,
-                ),
-              ),
-
+                    rounded: 'rounded-2xl',
+                    child: Image.asset(
+                      'assets/gg.jpeg',
+                      width: 26,
+                      height: 26,
+                    ),
+                  ),
                   WDiv(className: 'w-5'),
-                  
-                  // 2. Pure Code Facebook Button
                   _socialButton(
                     rounded: 'rounded-2xl',
                     child: const Icon(
